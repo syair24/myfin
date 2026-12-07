@@ -1,26 +1,87 @@
 @import "tailwindcss";
 
 :root {
+  /* Background */
   --background: #ffffff;
-  --foreground: #171717;
+  --background-secondary: #edf5f1;
+  --background-card: #f5f8f6;
+  --background-sidebar: #080d0b;
+
+  /* Brand */
+  --primary: #1c6e58;
+  --primary-hover: #155943;
+
+  /* Text */
+  --foreground: #080d0b;
+  --foreground-secondary: #71717a;
 }
 
 @theme inline {
+  /* Background */
   --color-background: var(--background);
+  --color-background-secondary: var(--background-secondary);
+  --color-background-card: var(--background-card);
+
+  /* Brand */
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+
+  /* Text */
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-foreground-secondary: var(--foreground-secondary);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* =================================
+   MYFIN CUSTOM SCROLLBAR
+================================= */
+
+/* Firefox */
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: #a1a1aa transparent;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Chrome, Edge, Safari */
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #a1a1aa;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  transition: background 0.2s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #1c6e58;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Hilangkan tombol panah scrollbar */
+*::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+*::-webkit-scrollbar-button:start:decrement,
+*::-webkit-scrollbar-button:end:increment {
+  display: none !important;
+}
+
+/* Hilangkan corner scrollbar */
+*::-webkit-scrollbar-corner {
+  display: none !important;
+  background: transparent !important;
 }
