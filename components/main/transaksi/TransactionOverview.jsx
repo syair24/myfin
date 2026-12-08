@@ -1,17 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 
-import {
-  CalendarDays,
-  ChevronDown,
-  Plus,
-  Wallet,
-  TrendingUp,
-  TrendingDown,
-} from "lucide-react";
+import { Plus, Wallet, TrendingUp, TrendingDown } from "lucide-react";
 
+import PeriodPicker from "@/components/main/PeriodPicker";
 import TransactionModal from "./TransactionModal";
+
+import useTransactionOverview from "./data/TransactionOverview";
 
 // =====================================================
 // HELPER: FORMAT RUPIAH
@@ -26,150 +22,68 @@ function formatRupiah(value) {
 }
 
 // =====================================================
-// SECTION 1: TRANSACTION OVERVIEW
+// SECTION: TRANSACTION OVERVIEW
 // =====================================================
 
-export default function TransactionOverview() {
+export default function TransactionOverview({
+  selectedYear,
+  setSelectedYear,
+  selectedMonth,
+  setSelectedMonth,
+}) {
+  // ===================================================
+  // STATE MODAL
+  // ===================================================
+
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // =====================================================
-  // STATE DATA TRANSAKSI
-  // =====================================================
+  // ===================================================
+  // AMBIL LOGIC DARI CUSTOM HOOK
+  // ===================================================
 
-  const [summary, setSummary] = useState({
-    totalIncome: 0,
-    totalExpense: 0,
-    balance: 0,
+  const {
+    availablePeriods,
+    summary,
+    isLoading,
+    errorMessage,
+    handleSaveTransaction,
+    handleRetry,
+  } = useTransactionOverview({
+    selectedYear,
+    selectedMonth,
   });
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState("");
-
-  // =====================================================
-  // GET TRANSACTIONS
-  // Mengambil statistik dari API
-  // =====================================================
-
-  const loadTransactions = useCallback(async (signal) => {
-    try {
-      const response = await fetch("/api/transaksi", {
-        method: "GET",
-        cache: "no-store",
-        signal,
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Gagal mengambil data transaksi.");
-      }
-
-      // Jangan update state jika request sudah dibatalkan
-      if (signal?.aborted) return;
-
-      // Update statistik
-      setSummary(result.data.summary);
-      setErrorMessage("");
-    } catch (error) {
-      if (error.name === "AbortError") return;
-
-      console.error("GET transaksi error:", error);
-
-      setErrorMessage(
-        error.message || "Terjadi kesalahan saat mengambil transaksi.",
-      );
-    } finally {
-      if (!signal?.aborted) {
-        setIsLoading(false);
-      }
-    }
-  }, []);
-
-  // =====================================================
-  // LOAD DATA SAAT HALAMAN DIBUKA
-  // =====================================================
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    const timer = setTimeout(() => {
-      loadTransactions(controller.signal);
-    }, 0);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [loadTransactions]);
-
-  // =====================================================
-  // POST TRANSACTION
-  // Simpan dan sinkronkan data
-  // =====================================================
-
-  async function handleSaveTransaction(data) {
-    const response = await fetch("/api/transaksi", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(data),
-    });
-
-    const result = await response.json();
-
-    if (!response.ok || !result.success) {
-      throw new Error(result.message || "Gagal menyimpan transaksi.");
-    }
-
-    // 1. Refresh statistik
-    await loadTransactions();
-
-    // 2. Refresh daftar transaksi
-    window.dispatchEvent(new Event("myfin:transactions-updated"));
-  }
-
-  // =====================================================
+  // ===================================================
   // STATISTIK TRANSAKSI
-  // =====================================================
+  // ===================================================
 
   const statistics = [
     {
       title: "Total Saldo",
       amount: summary.balance,
-      description: "Saldo dari seluruh transaksi",
+      description: "Saldo berdasarkan periode terpilih",
       type: "balance",
       icon: Wallet,
     },
     {
       title: "Total Pemasukan",
       amount: summary.totalIncome,
-      description: "Akumulasi seluruh pemasukan",
+      description: "Total pemasukan periode terpilih",
       type: "income",
       icon: TrendingUp,
     },
     {
       title: "Total Pengeluaran",
       amount: summary.totalExpense,
-      description: "Akumulasi seluruh pengeluaran",
+      description: "Total pengeluaran periode terpilih",
       type: "expense",
       icon: TrendingDown,
     },
   ];
 
-  // =====================================================
-  // RETRY GET TRANSACTIONS
-  // =====================================================
-
-  function handleRetry() {
-    setIsLoading(true);
-    setErrorMessage("");
-    loadTransactions();
-  }
-
-  // =====================================================
-  // RENDER
-  // =====================================================
+  // ===================================================
+  // RENDER UI
+  // ===================================================
 
   return (
     <>
@@ -190,14 +104,17 @@ export default function TransactionOverview() {
           {/* HEADER ACTIONS */}
 
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50"
-            >
-              <CalendarDays size={17} className="text-zinc-500" />
-              <span>Semua waktu</span>
-              <ChevronDown size={15} className="text-zinc-400" />
-            </button>
+            {/* FILTER PERIODE */}
+
+            <PeriodPicker
+              selectedYear={selectedYear}
+              selectedMonth={selectedMonth}
+              availablePeriods={availablePeriods}
+              onYearChange={setSelectedYear}
+              onMonthChange={setSelectedMonth}
+            />
+
+            {/* ADD TRANSACTION */}
 
             <button
               type="button"

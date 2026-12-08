@@ -1,0 +1,210 @@
+import { NextResponse } from "next/server";
+
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/session";
+
+// =====================================================
+// POST /api/transaksi
+// Menyimpan transaksi baru milik user yang login
+// =====================================================
+
+export async function POST(request) {
+  try {
+    // =================================================
+    // 1. CEK SESSION USER
+    // =================================================
+
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Silakan login terlebih dahulu.",
+        },
+        { status: 401 },
+      );
+    }
+
+    // =================================================
+    // 2. AMBIL DATA REQUEST
+    // =================================================
+
+    const body = await request.json();
+
+    const { type, title, amount, category, date, note } = body;
+
+    // =================================================
+    // 3. VALIDASI JENIS TRANSAKSI
+    // =================================================
+
+    if (type !== "INCOME" && type !== "EXPENSE") {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Jenis transaksi tidak valid.",
+        },
+        { status: 400 },
+      );
+    }
+
+    // =================================================
+    // 4. VALIDASI JUDUL TRANSAKSI
+    // =================================================
+
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      title.trim().length > 100
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Judul transaksi wajib diisi dan maksimal 100 karakter.",
+        },
+        { status: 400 },
+      );
+    }
+
+    // =================================================
+    // 5. VALIDASI NOMINAL
+    // =================================================
+
+    const amountString = String(amount ?? "");
+
+    const validAmount = /^\d{1,12}(\.\d{1,2})?$/.test(amountString);
+
+    if (
+      !validAmount ||
+      !Number.isFinite(Number(amountString)) ||
+      Number(amountString) <= 0
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Nominal transaksi tidak valid.",
+        },
+        { status: 400 },
+      );
+    }
+
+    // =================================================
+    // 6. VALIDASI KATEGORI
+    // =================================================
+
+    if (
+      typeof category !== "string" ||
+      !category.trim() ||
+      category.trim().length > 100
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Kategori transaksi wajib diisi.",
+        },
+        { status: 400 },
+      );
+    }
+
+    // =================================================
+    // 7. VALIDASI TANGGAL
+    // =================================================
+
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Format tanggal tidak valid.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const transactionDate = new Date(`${date}T00:00:00.000Z`);
+
+    if (
+      Number.isNaN(transactionDate.getTime()) ||
+      transactionDate.toISOString().slice(0, 10) !== date
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Tanggal transaksi tidak valid.",
+        },
+        { status: 400 },
+      );
+    }
+
+    // =================================================
+    // 8. VALIDASI CATATAN
+    // =================================================
+
+    if (
+      note !== undefined &&
+      note !== null &&
+      (typeof note !== "string" || note.length > 500)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Catatan maksimal 500 karakter.",
+        },
+        { status: 400 },
+      );
+    }
+
+    // =================================================
+    // 9. SIMPAN TRANSAKSI BARU KE DATABASE
+    // =================================================
+
+    const transaction = await prisma.transaction.create({
+      data: {
+        userId: user.id,
+        type,
+        title: title.trim(),
+        amount: amountString,
+        category: category.trim(),
+        date: transactionDate,
+        note: note?.trim() || null,
+      },
+
+      select: {
+        id: true,
+        type: true,
+        title: true,
+        amount: true,
+        category: true,
+        date: true,
+        note: true,
+        createdAt: true,
+      },
+    });
+
+    // =================================================
+    // 10. RESPONSE BERHASIL
+    // =================================================
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Transaksi berhasil disimpan.",
+
+        data: {
+          ...transaction,
+          amount: transaction.amount.toString(),
+        },
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    console.error("POST /api/transaksi error:", error);
+
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Terjadi kesalahan saat menyimpan transaksi.",
+      },
+      { status: 500 },
+    );
+  }
+}

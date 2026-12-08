@@ -45,9 +45,9 @@ export const formatDate = (value) => {
 
   if (Number.isNaN(date.getTime())) return "-";
 
-  const day = date.getDate();
-  const month = MONTH_NAMES[date.getMonth()];
-  const year = date.getFullYear();
+  const day = date.getUTCDate();
+  const month = MONTH_NAMES[date.getUTCMonth()];
+  const year = date.getUTCFullYear();
 
   return `${day} ${month} ${year}`;
 };
@@ -67,10 +67,39 @@ export const formatSignedAmount = (item) =>
   `${item.type === "income" ? "+" : "−"}Rp${formatRupiah(item.amount)}`;
 
 // =====================================================
+// HELPER: NORMALISASI JENIS TRANSAKSI
+// =====================================================
+
+const normalizeType = (value) => {
+  return String(value).toUpperCase() === "INCOME" ? "income" : "expense";
+};
+
+// =====================================================
+// HELPER: AMBIL PERIODE TRANSAKSI
+// Menggunakan tanggal transaksi, bukan createdAt
+// =====================================================
+
+const getTransactionPeriod = (value) => {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  return {
+    year: date.getUTCFullYear(),
+    month: date.getUTCMonth() + 1,
+  };
+};
+
+// =====================================================
 // HOOK: TRANSACTION LIST
 // =====================================================
 
-export default function useTransactionList() {
+export default function useTransactionList({
+  selectedYear = "ALL",
+  selectedMonth = "ALL",
+} = {}) {
   // =====================================================
   // STATE DATA DARI API
   // =====================================================
@@ -94,58 +123,69 @@ export default function useTransactionList() {
   // GET TRANSACTIONS
   // =====================================================
 
-  const fetchTransactions = useCallback(async ({ silent = false } = {}) => {
-    try {
-      if (!silent) {
-        setIsLoading(true);
-      }
+  const fetchTransactions = useCallback(
+    async ({ silent = false, signal } = {}) => {
+      try {
+        if (!silent) {
+          setIsLoading(true);
+        }
 
-      setErrorMessage("");
+        setErrorMessage("");
 
-      const response = await fetch("/api/transaksi", {
-        method: "GET",
-        cache: "no-store",
-      });
+        const response = await fetch("/api/transaksi", {
+          method: "GET",
+          cache: "no-store",
+          signal,
+        });
 
-      const result = await response.json();
+        const result = await response.json();
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Gagal mengambil data transaksi.");
-      }
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Gagal mengambil data transaksi.");
+        }
 
-      const formattedTransactions = result.data.transactions.map((item) => ({
-        ...item,
-        type: item.type === "INCOME" ? "income" : "expense",
-        amount: Number(item.amount),
-        note: item.note || "",
-      }));
+        if (signal?.aborted) return;
 
-      setTransactions(formattedTransactions);
-
-      // Hapus pilihan checkbox yang sudah tidak ada
-      setSelectedIds((previous) => {
-        const existingIds = new Set(
-          formattedTransactions.map((item) => item.id),
+        const formattedTransactions = (result.data.transactions || []).map(
+          (item) => ({
+            ...item,
+            type: normalizeType(item.type),
+            amount: Number(item.amount),
+            note: item.note || "",
+          }),
         );
 
-        return new Set([...previous].filter((id) => existingIds.has(id)));
-      });
-    } catch (error) {
-      console.error("GET transaksi error:", error);
+        setTransactions(formattedTransactions);
 
-      setErrorMessage(
-        error.message || "Terjadi kesalahan saat mengambil transaksi.",
-      );
-    } finally {
-      if (!silent) {
-        setIsLoading(false);
+        // Hapus pilihan checkbox yang sudah tidak ada
+        setSelectedIds((previous) => {
+          const existingIds = new Set(
+            formattedTransactions.map((item) => item.id),
+          );
+
+          return new Set([...previous].filter((id) => existingIds.has(id)));
+        });
+      } catch (error) {
+        if (error.name === "AbortError") {
+          throw error;
+        }
+
+        console.error("GET transaksi error:", error);
+
+        setErrorMessage(
+          error.message || "Terjadi kesalahan saat mengambil transaksi.",
+        );
+      } finally {
+        if (!signal?.aborted && !silent) {
+          setIsLoading(false);
+        }
       }
-    }
-  }, []);
+    },
+    [],
+  );
 
   // =====================================================
   // REFRESH TRANSACTIONS
-  // Bisa dipanggil setelah POST, PUT, DELETE
   // =====================================================
 
   const refreshTransactions = useCallback(() => {
@@ -154,7 +194,6 @@ export default function useTransactionList() {
 
   // =====================================================
   // AUTO REFRESH TRANSACTIONS
-  // Mendengarkan event dari komponen lain
   // =====================================================
 
   useEffect(() => {
@@ -203,22 +242,66 @@ export default function useTransactionList() {
   }, [fetchTransactions]);
 
   // =====================================================
+  // FILTER PERIODE
+  // Tahun dan bulan dari PeriodPicker
+  // =====================================================
+
+  const periodTransactions = useMemo(() => {
+    return transactions.filter((item) => {
+      const period = getTransactionPeriod(item.date);
+
+      if (!period) return false;
+
+      const matchYear =
+        selectedYear === "ALL" || period.year === Number(selectedYear);
+
+      const matchMonth =
+        selectedMonth === "ALL" || period.month === Number(selectedMonth);
+
+      return matchYear && matchMonth;
+    });
+  }, [transactions, selectedYear, selectedMonth]);
+
+  // =====================================================
   // CATEGORY OPTIONS
+  // Mengikuti periode yang dipilih
   // =====================================================
 
   const categoryOptions = useMemo(() => {
-    return [...new Set(transactions.map((item) => item.category))].sort();
-  }, [transactions]);
+    return [
+      ...new Set(
+        periodTransactions.map((item) => item.category).filter(Boolean),
+      ),
+    ].sort();
+  }, [periodTransactions]);
+
+  // =====================================================
+  // KATEGORI AKTIF
+  // Kembali ke semua kategori jika kategori yang
+  // dipilih tidak tersedia pada periode tersebut
+  // =====================================================
+
+  const effectiveCategory = categoryOptions.includes(category)
+    ? category
+    : "all";
 
   // =====================================================
   // TRANSACTION TAB COUNTS
+  // Mengikuti periode yang dipilih
   // =====================================================
 
-  const tabCounts = {
-    all: transactions.length,
-    income: transactions.filter((item) => item.type === "income").length,
-    expense: transactions.filter((item) => item.type === "expense").length,
-  };
+  const tabCounts = useMemo(
+    () => ({
+      all: periodTransactions.length,
+
+      income: periodTransactions.filter((item) => item.type === "income")
+        .length,
+
+      expense: periodTransactions.filter((item) => item.type === "expense")
+        .length,
+    }),
+    [periodTransactions],
+  );
 
   // =====================================================
   // FILTER DAN SORTING
@@ -227,20 +310,21 @@ export default function useTransactionList() {
   const filteredTransactions = useMemo(() => {
     const keyword = search.trim().toLowerCase();
 
-    const result = transactions.filter((item) => {
+    const result = periodTransactions.filter((item) => {
       const matchTab = activeTab === "all" || item.type === activeTab;
 
-      const matchCategory = category === "all" || item.category === category;
+      const matchCategory =
+        effectiveCategory === "all" || item.category === effectiveCategory;
 
       const matchSearch =
         keyword === "" ||
-        item.title.toLowerCase().includes(keyword) ||
-        item.note.toLowerCase().includes(keyword);
+        (item.title || "").toLowerCase().includes(keyword) ||
+        (item.note || "").toLowerCase().includes(keyword);
 
       return matchTab && matchCategory && matchSearch;
     });
 
-    return result.sort((a, b) => {
+    return [...result].sort((a, b) => {
       const dateA = new Date(a.date).getTime();
       const dateB = new Date(b.date).getTime();
 
@@ -250,7 +334,7 @@ export default function useTransactionList() {
 
       return dateB - dateA;
     });
-  }, [transactions, activeTab, search, category, sortBy]);
+  }, [periodTransactions, activeTab, search, effectiveCategory, sortBy]);
 
   // =====================================================
   // PAGINATION
@@ -314,6 +398,7 @@ export default function useTransactionList() {
 
   // =====================================================
   // EXPORT CSV
+  // Mengikuti periode dan filter tabel
   // =====================================================
 
   const handleExportCsv = () => {
@@ -372,33 +457,30 @@ export default function useTransactionList() {
 
   return {
     transactions,
+    periodTransactions,
+
     isLoading,
     errorMessage,
 
-    // Refresh data
     refreshTransactions,
 
-    // Filter
     activeTab,
     setActiveTab,
 
     search,
     setSearch,
 
-    category,
+    category: effectiveCategory,
     setCategory,
 
     sortBy,
     setSortBy,
 
-    // Pagination
     page,
     setPage,
 
-    // Checkbox
     selectedIds,
 
-    // Data hasil pengolahan
     categoryOptions,
     tabCounts,
     filteredTransactions,
@@ -413,7 +495,6 @@ export default function useTransactionList() {
     toggleSelectAll,
     toggleSelectOne,
 
-    // Export
     handleExportCsv,
   };
 }

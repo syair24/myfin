@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import MenuList from "./MenuList";
 
 import {
@@ -21,7 +21,7 @@ import useTransactionList, {
   formatSignedAmount,
 } from "./data/TransactionList";
 
-export default function TransactionList() {
+export default function TransactionList({ selectedYear, selectedMonth }) {
   const {
     isLoading,
     errorMessage,
@@ -48,16 +48,36 @@ export default function TransactionList() {
     toggleSelectOne,
     handleExportCsv,
     refreshTransactions,
-  } = useTransactionList();
+  } = useTransactionList({
+    selectedYear,
+    selectedMonth,
+  });
 
   const [openActionId, setOpenActionId] = useState(null);
+
+  // =====================================================
+  // RESET PAGE KETIKA FILTER BERUBAH
+  // =====================================================
+
+  useEffect(() => {
+    setPage(1);
+  }, [selectedYear, selectedMonth, setPage]);
+
+  // =====================================================
+  // SELECT STYLE
+  // =====================================================
 
   const selectClass =
     "h-10 w-full cursor-pointer appearance-none rounded-xl border border-zinc-200 bg-white pl-3 pr-9 text-sm text-zinc-700 outline-none transition hover:border-zinc-300 focus:border-emerald-500";
 
+  // =====================================================
+  // RENDER
+  // =====================================================
+
   return (
     <section className="mt-6 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
       {/* TOOLBAR */}
+
       <div className="flex flex-col gap-3 px-6 pt-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="inline-flex w-fit items-center gap-1 rounded-xl bg-[#f1f5f3] p-1">
           {TRANSACTION_TABS.map((tab) => {
@@ -103,7 +123,10 @@ export default function TransactionList() {
       </div>
 
       {/* SEARCH & FILTERS */}
+
       <div className="flex flex-col gap-3 px-6 pb-5 pt-4 lg:flex-row">
+        {/* SEARCH */}
+
         <div className="relative flex-1">
           <Search
             size={17}
@@ -123,6 +146,7 @@ export default function TransactionList() {
         </div>
 
         {/* FILTER KATEGORI */}
+
         <div className="relative w-full lg:w-46">
           <select
             value={category}
@@ -148,6 +172,7 @@ export default function TransactionList() {
         </div>
 
         {/* PENGURUTAN */}
+
         <div className="relative w-full lg:w-48">
           <select
             value={sortBy}
@@ -172,9 +197,11 @@ export default function TransactionList() {
       </div>
 
       {/* TRANSACTION TABLE */}
+
       <div className="overflow-x-auto">
         <div className="min-w-225">
           {/* TABLE HEADER */}
+
           <div className="grid grid-cols-[28px_2.4fr_1.4fr_1.1fr_1.3fr_32px] items-center gap-x-4 bg-[#f6f8f7] px-6 py-3 text-[11px] font-medium text-zinc-500">
             <input
               type="checkbox"
@@ -202,6 +229,7 @@ export default function TransactionList() {
           </div>
 
           {/* TABLE ROWS */}
+
           <div className="px-6">
             {isLoading ? (
               <div className="py-16 text-center text-sm text-zinc-500">
@@ -255,6 +283,7 @@ export default function TransactionList() {
                     />
 
                     {/* TRANSACTION INFORMATION */}
+
                     <div className="flex min-w-0 items-center gap-3">
                       <div
                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
@@ -278,6 +307,7 @@ export default function TransactionList() {
                     </div>
 
                     {/* TRANSACTION CATEGORY */}
+
                     <span
                       className={`w-full max-w-40 truncate rounded-md px-2.5 py-1.5 text-[11px] ${
                         isIncome
@@ -289,11 +319,13 @@ export default function TransactionList() {
                     </span>
 
                     {/* TRANSACTION DATE */}
+
                     <span className="text-xs text-zinc-500">
                       {formatDate(item.date)}
                     </span>
 
                     {/* TRANSACTION AMOUNT */}
+
                     <span
                       className={`text-right text-[13px] font-semibold ${
                         isIncome ? "text-primary" : "text-zinc-800"
@@ -303,6 +335,7 @@ export default function TransactionList() {
                     </span>
 
                     {/* ROW ACTIONS */}
+
                     <MenuList
                       item={item}
                       openActionId={openActionId}
@@ -318,6 +351,7 @@ export default function TransactionList() {
       </div>
 
       {/* PAGINATION */}
+
       <div className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-zinc-500">
           {totalItems === 0
