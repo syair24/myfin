@@ -53,7 +53,6 @@ GET/POST /api/transactions → getCurrentUser() → query where userId = user.id
 app/
 ├── register/page.jsx
 ├── login/page.jsx
-├── dashboard/page.jsx
 └── api/
     ├── auth/
     │   ├── register/route.js
@@ -722,14 +721,3 @@ export default function LogoutButton() {
 - Rate limit ini di memori, cukup untuk satu server. Kalau nanti multi-server, pindah ke Redis.
 - Pakai HTTPS di production, dan user database terpisah (bukan `postgres`).
 - Belum ada CSP (Content-Security-Policy), bisa ditambah belakangan.
-
-## 11. Checklist urutan
-
-- [ ] Buat database `myfin` di DBeaver
-- [ ] Isi `.env`
-- [ ] Salin `schema.prisma`, jalankan `npx prisma migrate dev --name init`
-- [ ] Buat 5 file di `lib/`
-- [ ] Buat 3 route di `app/api/auth/` dan 1 di `app/api/transactions/`
-- [ ] Buat halaman `register`, `login`, `dashboard` + `LogoutButton`
-- [ ] Update `next.config.mjs`
-- [ ] Tes: daftar → login → dashboard → keluar, cek tabel di DBeaver
